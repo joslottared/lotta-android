@@ -2,16 +2,24 @@ package com.lotta.android.playback
 
 import android.content.ComponentName
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,27 +32,39 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import coil.compose.AsyncImage
 import com.google.common.util.concurrent.MoreExecutors
+import com.lotta.android.data.JellyfinClient
+import com.lotta.android.data.JellyfinLyrics
 import kotlinx.coroutines.delay
 
-/** Mini-player backed by the app MediaSession. Expands into Now Playing and queue. */
 @Composable
-fun PlaybackControls(context: Context, modifier: Modifier = Modifier) {
+fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifier = Modifier) {
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var title by remember { mutableStateOf("Nada se está reproduciendo") }
     var artist by remember { mutableStateOf("") }
+    var artworkUrl by remember { mutableStateOf<String?>(null) }
+    var trackId by remember { mutableStateOf("") }
     var playing by remember { mutableStateOf(false) }
     var duration by remember { mutableFloatStateOf(0f) }
     var position by remember { mutableFloatStateOf(0f) }
     var connected by remember { mutableStateOf(false) }
     var showNowPlaying by remember { mutableStateOf(false) }
-    var showQueue by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(true) }
+    var lyrics by remember { mutableStateOf<JellyfinLyrics?>(null) }
+    var lyricsLoading by remember { mutableStateOf(false) }
+    var lyricsError by remember { mutableStateOf<String?>(null) }
     var queueVersion by remember { mutableIntStateOf(0) }
     var currentIndex by remember { mutableIntStateOf(-1) }
     var repeatMode by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
@@ -61,6 +81,8 @@ fun PlaybackControls(context: Context, modifier: Modifier = Modifier) {
                 fun refresh() {
                     title = player.mediaMetadata.title?.toString() ?: "Sin título"
                     artist = player.mediaMetadata.artist?.toString().orEmpty()
+                    artworkUrl = player.currentMediaItem?.mediaMetadata?.artworkUri?.toString()
+                    trackId = player.currentMediaItem?.mediaId.orEmpty()
                     playing = player.isPlaying
                     duration = player.duration.coerceAtLeast(0L).toFloat()
                     position = player.currentPosition.coerceAtLeast(0L).toFloat()
@@ -74,6 +96,7 @@ fun PlaybackControls(context: Context, modifier: Modifier = Modifier) {
                     override fun onEvents(player: Player, events: Player.Events) = refresh()
                     override fun onIsPlayingChanged(isPlaying: Boolean) = refresh()
                     override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) = refresh()
+                    override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) = refresh()
                     override fun onRepeatModeChanged(repeatMode: Int) = refresh()
                     override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = refresh()
                 })
@@ -85,56 +108,99 @@ fun PlaybackControls(context: Context, modifier: Modifier = Modifier) {
         }
     }
 
+    LaunchedEffect(trackId) {
+        lyrics = null
+        lyricsError = null
+        if (trackId.isNotBlank()) {
+            lyricsLoading = true
+            runCatching { client.lyrics(trackId) }
+                .onSuccess { lyrics = it }
+                .onFailure { lyricsError = it.message ?: "No se pudieron cargar las letras." }
+            lyricsLoading = false
+        }
+    }
+
     LaunchedEffect(controller, playing) {
         while (controller != null && playing) {
             position = controller?.currentPosition?.coerceAtLeast(0L)?.toFloat() ?: 0f
-            delay(500)
+            delay(250)
         }
     }
 
     Card(modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth().clickable { showNowPlaying = true },
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f)) {
-                    Text("REPRODUCIENDO")
-                    Text(title)
-                    if (artist.isNotBlank()) Text(artist)
-                }
-                Text("Abrir")
+        Row(
+            Modifier.fillMaxWidth().clickable { showNowPlaying = true }.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (artworkUrl != null) {
+                AsyncImage(artworkUrl, null, Modifier.size(54.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Button(onClick = { controller?.seekToPreviousMediaItem() }, enabled = connected) { Text("Anterior") }
-                Button(onClick = { controller?.let { if (it.isPlaying) it.pause() else it.play() } }, enabled = connected) {
-                    Text(if (playing) "Pausar" else "Reproducir")
-                }
-                Button(onClick = { controller?.seekToNextMediaItem() }, enabled = connected) { Text("Siguiente") }
+            Column(Modifier.weight(1f)) {
+                Text(if (playing) "SONANDO AHORA" else "REPRODUCTOR", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary)
+                Text(title, maxLines = 1, fontWeight = FontWeight.SemiBold)
+                Text(artist, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+            }
+            Button(onClick = { controller?.let { if (it.isPlaying) it.pause() else it.play() } }, enabled = connected) {
+                Text(if (playing) "Ⅱ" else "▶")
             }
         }
     }
 
     if (showNowPlaying) {
         Dialog(onDismissRequest = { showNowPlaying = false }) {
-            Surface {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("NOW PLAYING")
-                    Text(title)
-                    Text(artist)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(26.dp),
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("REPRODUCIENDO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Text("⌄", Modifier.clickable { showNowPlaying = false })
+                    }
+                    if (artworkUrl != null) {
+                        AsyncImage(
+                            model = artworkUrl,
+                            contentDescription = "Portada de $title",
+                            modifier = Modifier.fillMaxWidth(0.78f).aspectRatio(1f).clip(RoundedCornerShape(20.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Surface(Modifier.fillMaxWidth(0.78f).aspectRatio(1f), shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Text("♪", Modifier.fillMaxSize(), textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.displayLarge)
+                        }
+                    }
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2)
+                        Text(artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Slider(
                         value = if (duration > 0f) (position / duration).coerceIn(0f, 1f) else 0f,
                         onValueChange = { fraction -> position = fraction * duration },
                         onValueChangeFinished = { controller?.seekTo(position.toLong()) },
                         enabled = connected && duration > 0f
                     )
-                    Text((position / 1000f).toInt().toString() + " s / " + (duration / 1000f).toInt() + " s")
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        Button(onClick = { controller?.seekToPreviousMediaItem() }, enabled = connected) { Text("Anterior") }
-                        Button(onClick = { controller?.let { if (it.isPlaying) it.pause() else it.play() } }, enabled = connected) {
-                            Text(if (playing) "Pausar" else "Reproducir")
-                        }
-                        Button(onClick = { controller?.seekToNextMediaItem() }, enabled = connected) { Text("Siguiente") }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(formatTime(position))
+                        Text(formatTime(duration))
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        Button(onClick = { controller?.shuffleModeEnabled = !shuffleEnabled }, enabled = connected) {
+                            Text(if (shuffleEnabled) "Aleatorio ✓" else "Aleatorio")
+                        }
+                        Button(onClick = { controller?.seekToPreviousMediaItem() }, enabled = connected) { Text("|◀") }
+                        Button(onClick = { controller?.let { if (it.isPlaying) it.pause() else it.play() } }, enabled = connected) {
+                            Text(if (playing) "Ⅱ" else "▶")
+                        }
+                        Button(onClick = { controller?.seekToNextMediaItem() }, enabled = connected) { Text("▶|") }
                         Button(onClick = {
                             val next = when (repeatMode) {
                                 Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
@@ -144,57 +210,49 @@ fun PlaybackControls(context: Context, modifier: Modifier = Modifier) {
                             controller?.repeatMode = next
                             repeatMode = next
                         }, enabled = connected) {
-                            Text("Repetir: " + when (repeatMode) {
-                                Player.REPEAT_MODE_ALL -> "Todo"
-                                Player.REPEAT_MODE_ONE -> "Una"
-                                else -> "No"
+                            Text(when (repeatMode) {
+                                Player.REPEAT_MODE_ALL -> "Repetir todo"
+                                Player.REPEAT_MODE_ONE -> "Repetir 1"
+                                else -> "Repetir"
                             })
                         }
-                        Button(onClick = {
-                            val next = !shuffleEnabled
-                            controller?.shuffleModeEnabled = next
-                            shuffleEnabled = next
-                        }, enabled = connected) { Text(if (shuffleEnabled) "Aleatorio: Sí" else "Aleatorio: No") }
                     }
-                    Button(onClick = { showQueue = !showQueue }, enabled = connected && (controller?.mediaItemCount ?: 0) > 0) {
-                        Text(if (showQueue) "Ocultar cola" else "Cola (" + (controller?.mediaItemCount ?: 0) + ")")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("LETRAS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(if (showLyrics) "Ocultar" else "Mostrar", Modifier.clickable { showLyrics = !showLyrics },
+                            color = MaterialTheme.colorScheme.primary)
                     }
-                    if (showQueue) {
-                        Text("Cola de reproducción")
-                        val activeController = controller
-                        val count = activeController?.mediaItemCount ?: 0
-                        if (count == 0) {
-                            Text("La cola está vacía.")
-                        } else {
-                            val version = queueVersion
-                            val queueItems = (0 until count).map { activeController!!.getMediaItemAt(it) }
-                            LazyColumn {
-                                itemsIndexed(queueItems) { index, item ->
-                                    val itemTitle = item.mediaMetadata.title?.toString() ?: "Sin título"
-                                    val itemArtist = item.mediaMetadata.artist?.toString().orEmpty()
-                                    Row(
-                                        Modifier.fillMaxWidth().clickable { activeController?.seekTo(index, 0L) }
-                                            .padding(vertical = 7.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(if (index == currentIndex) "▶ " + itemTitle else itemTitle)
-                                            if (itemArtist.isNotBlank()) Text(itemArtist)
-                                        }
-                                        if (index != currentIndex) {
-                                            Button(onClick = { activeController?.removeMediaItem(index); queueVersion++ }) {
-                                                Text("Quitar")
-                                            }
-                                        }
+                    if (showLyrics) {
+                        when {
+                            lyricsLoading -> Text("Buscando letras…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            lyricsError != null -> Text(lyricsError!!, color = MaterialTheme.colorScheme.error)
+                            lyrics == null -> Text("No hay letras disponibles para esta canción.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            else -> {
+                                val currentLine = lyrics?.currentLine(position / 1000.0)
+                                LazyColumn(Modifier.fillMaxWidth().height(190.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    itemsIndexed(lyrics!!.lines) { index, line ->
+                                        Text(
+                                            line.text,
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                            textAlign = TextAlign.Center,
+                                            style = if (index == currentLine) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (index == currentLine) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (index == currentLine) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                 }
                             }
-                            if (version < 0) Text("")
                         }
                     }
-                    Button(onClick = { showNowPlaying = false }) { Text("Cerrar") }
+                    Button(onClick = { showNowPlaying = false }, modifier = Modifier.fillMaxWidth()) { Text("Cerrar") }
                 }
             }
         }
     }
+}
+
+private fun formatTime(milliseconds: Float): String {
+    val totalSeconds = (milliseconds / 1000f).toInt().coerceAtLeast(0)
+    return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 }
