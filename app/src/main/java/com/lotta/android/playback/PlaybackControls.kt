@@ -218,8 +218,8 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                                 AsyncImage(
                                     model = artworkUrl,
                                     contentDescription = "Portada de $title",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
+                                    modifier = Modifier.fillMaxSize().padding(12.dp),
+                                    contentScale = ContentScale.Fit
                                 )
                             } else {
                                 Box(Modifier.fillMaxSize().background(Color(0xFF25232D)))
@@ -258,7 +258,7 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                                             val active = index == currentLine
                                             Text(
                                                 line.text,
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier.fillMaxWidth().clickable(enabled = line.startSeconds != null) { line.startSeconds?.let { seconds -> controller?.seekTo((seconds * 1000.0).toLong()); position = (seconds * 1000.0).toFloat() } },
                                                 textAlign = TextAlign.Start,
                                                 style = if (active) MaterialTheme.typography.headlineSmall
                                                     else MaterialTheme.typography.titleMedium,
