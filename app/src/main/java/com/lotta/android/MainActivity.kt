@@ -36,6 +36,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
+import coil.compose.AsyncImage
 import com.lotta.android.data.JellyfinClient
 import com.lotta.android.data.JellyfinItem
 import com.lotta.android.data.OfflineDownloadRepository
@@ -209,9 +213,13 @@ private fun LottaScreen() {
                                             loading = false
                                         }
                                     }) {
-                                        Column(Modifier.padding(14.dp)) {
-                                            Text(album.name, style = MaterialTheme.typography.titleMedium)
-                                            Text(album.albumArtist ?: album.artistLine, style = MaterialTheme.typography.bodySmall)
+                                        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            AlbumArtwork(album, client, 76.dp)
+                                            Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.Center) {
+                                                Text(album.name, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                                                Text(album.albumArtist ?: album.artistLine, style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                            }
                                         }
                                     }
                                 }
