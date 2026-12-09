@@ -107,7 +107,7 @@ class MediaPlaybackService : MediaSessionService() {
             val intent = Intent(context, MediaPlaybackService::class.java).apply {
                 action = ACTION_PLAY_QUEUE
                 putStringArrayListExtra(EXTRA_IDS, ArrayList(tracks.map { it.id }))
-                putStringArrayListExtra(EXTRA_URLS, ArrayList(tracks.map { client.audioUrl(it.id, maxBitrate = 320_000) }))
+                putStringArrayListExtra(EXTRA_URLS, ArrayList(tracks.map { client.audioUrl(it.id, maxBitrate = 320_000, hls = true) }))
                 putStringArrayListExtra(EXTRA_TITLES, ArrayList(tracks.map { it.name }))
                 putStringArrayListExtra(EXTRA_ARTISTS, ArrayList(tracks.map { it.artistLine }))
                 putStringArrayListExtra(EXTRA_ARTWORKS, ArrayList(tracks.map { client.imageUrl(it.albumId ?: it.id) }))
