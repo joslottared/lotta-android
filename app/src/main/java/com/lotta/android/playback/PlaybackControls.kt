@@ -155,7 +155,7 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (artworkUrl != null) {
-                AsyncImage(artworkUrl, null, Modifier.size(54.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Crop)
+                AsyncImage(artworkUrl, null, Modifier.size(54.dp).clip(RoundedCornerShape(9.dp)), contentScale = ContentScale.Fit)
             }
             Column(Modifier.weight(1f)) {
                 Text(if (playing) "SONANDO AHORA" else "REPRODUCTOR", style = MaterialTheme.typography.labelSmall,
@@ -224,7 +224,9 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                             } else {
                                 Box(Modifier.fillMaxSize().background(Color(0xFF25232D)))
                             }
-                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f)))
+                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (showLyrics) 0.58f else 0.16f)))
+                            val currentLyrics = lyrics
+                            val currentLine = currentLyrics?.currentLine(position / 1000.0)
                             when {
                                 lyricsLoading && showLyrics -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Text("Buscando letras…", color = Color.White)
@@ -236,11 +238,11 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                                     Text("No hay letras disponibles para esta canción.", color = Color.White,
                                         textAlign = TextAlign.Center)
                                 }
-                                showLyrics && lyrics != null -> {
-                                    val currentLine = lyrics!!.currentLine(position / 1000.0)
+                                showLyrics && currentLyrics != null -> {
+                                    val displayedLyrics = currentLyrics
                                     val listState = rememberLazyListState()
-                                    LaunchedEffect(currentLine) {
-                                        if (currentLine != null && currentLine in lyrics!!.lines.indices) {
+                                    LaunchedEffect(trackId, currentLine, displayedLyrics) {
+                                        if (currentLine != null && currentLine in displayedLyrics.lines.indices) {
                                             listState.animateScrollToItem((currentLine - 1).coerceAtLeast(0))
                                         }
                                     }
@@ -252,7 +254,7 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                                         ),
                                         verticalArrangement = Arrangement.spacedBy(14.dp)
                                     ) {
-                                        itemsIndexed(lyrics!!.lines) { index, line ->
+                                        itemsIndexed(displayedLyrics.lines) { index, line ->
                                             val active = index == currentLine
                                             Text(
                                                 line.text,
