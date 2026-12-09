@@ -64,6 +64,11 @@ private fun LottaScreen() {
     var password by remember { mutableStateOf("") }
     var libraries by remember { mutableStateOf<List<JellyfinItem>>(emptyList()) }
     var albums by remember { mutableStateOf<List<JellyfinItem>>(emptyList()) }
+    var artists by remember { mutableStateOf<List<JellyfinItem>>(emptyList()) }
+    var playlists by remember { mutableStateOf<List<JellyfinItem>>(emptyList()) }
+    var libraryMode by remember { mutableStateOf("Álbumes") }
+    var selectedArtist by remember { mutableStateOf<JellyfinItem?>(null) }
+    var selectedPlaylist by remember { mutableStateOf<JellyfinItem?>(null) }
     var tracks by remember { mutableStateOf<List<JellyfinItem>>(emptyList()) }
     var selectedAlbum by remember { mutableStateOf<JellyfinItem?>(null) }
     var connected by remember { mutableStateOf(false) }
@@ -81,6 +86,8 @@ private fun LottaScreen() {
             runCatching {
                 libraries = client.libraries()
                 albums = client.albums()
+                artists = client.artists()
+                playlists = client.playlists()
                 connected = true
             }.onFailure { error = it.message }
             loading = false
@@ -109,6 +116,8 @@ private fun LottaScreen() {
                         client.signIn(server, username, password)
                         libraries = client.libraries()
                         albums = client.albums()
+                        artists = client.artists()
+                        playlists = client.playlists()
                         connected = true
                     } catch (e: Exception) {
                         error = e.message ?: "No se pudo conectar con Jellyfin."
@@ -152,6 +161,8 @@ private fun LottaScreen() {
                     client.signOut()
                     connected = false
                     albums = emptyList()
+                    artists = emptyList()
+                    playlists = emptyList()
                     libraries = emptyList()
                     tracks = emptyList()
                     selectedAlbum = null
@@ -188,12 +199,93 @@ private fun LottaScreen() {
                 }
                 1 -> {
                     Text("Biblioteca", style = MaterialTheme.typography.titleLarge)
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(libraries, key = { it.id }) { item ->
-                            Card(Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(14.dp)) {
-                                    Text(item.name, style = MaterialTheme.typography.titleMedium)
-                                    Text(item.type, style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Álbumes", "Artistas", "Playlists").forEach { mode ->
+                            Button(onClick = {
+                                libraryMode = mode
+                                selectedArtist = null
+                                selectedPlaylist = null
+                                loading = true
+                                scope.launch {
+                                    runCatching {
+                                        when (mode) {
+                                            "Artistas" -> artists = client.artists()
+                                            "Playlists" -> playlists = client.playlists()
+                                            else -> albums = client.albums()
+                                        }
+                                    }.onFailure { error = it.message }
+                                    loading = false
+                                }
+                            }) { Text(mode) }
+                        }
+                    }
+                    when {
+                        selectedArtist != null -> {
+                            Button(onClick = { selectedArtist = null }) { Text("← Artistas") }
+                            Text(selectedArtist?.name.orEmpty(), style = MaterialTheme.typography.titleLarge)
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(albums, key = { it.id }) { album ->
+                                    Card(Modifier.fillMaxWidth().clickable {
+                                        selectedAlbum = album
+                                        scope.launch { runCatching { tracks = client.tracks(album.id) }.onFailure { error = it.message } }
+                                    }) {
+                                        Column(Modifier.padding(14.dp)) {
+                                            Text(album.name, style = MaterialTheme.typography.titleMedium)
+                                            Text(album.albumArtist ?: album.artistLine)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        selectedPlaylist != null -> {
+                            Button(onClick = { selectedPlaylist = null }) { Text("← Playlists") }
+                            Text(selectedPlaylist?.name.orEmpty(), style = MaterialTheme.typography.titleLarge)
+                            TrackList(tracks, client, context)
+                        }
+                        libraryMode == "Artistas" -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(artists, key = { it.id }) { artist ->
+                                Card(Modifier.fillMaxWidth().clickable {
+                                    selectedArtist = artist
+                                    loading = true
+                                    scope.launch {
+                                        runCatching { albums = client.artistAlbums(artist.id) }.onFailure { error = it.message }
+                                        loading = false
+                                    }
+                                }) { Text(artist.name, Modifier.padding(14.dp)) }
+                            }
+                        }
+                        libraryMode == "Playlists" -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(playlists, key = { it.id }) { playlist ->
+                                Card(Modifier.fillMaxWidth().clickable {
+                                    selectedPlaylist = playlist
+                                    loading = true
+                                    scope.launch {
+                                        runCatching { tracks = client.playlistTracks(playlist.id).filter { it.isTrack } }
+                                            .onFailure { error = it.message }
+                                        loading = false
+                                    }
+                                }) {
+                                    Column(Modifier.padding(14.dp)) {
+                                        Text(playlist.name, style = MaterialTheme.typography.titleMedium)
+                                        Text("${playlist.childCount ?: 0} canciones")
+                                    }
+                                }
+                            }
+                        }
+                        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(albums, key = { it.id }) { album ->
+                                Card(Modifier.fillMaxWidth().clickable {
+                                    selectedAlbum = album
+                                    loading = true
+                                    scope.launch {
+                                        runCatching { tracks = client.tracks(album.id) }.onFailure { error = it.message }
+                                        loading = false
+                                    }
+                                }) {
+                                    Column(Modifier.padding(14.dp)) {
+                                        Text(album.name, style = MaterialTheme.typography.titleMedium)
+                                        Text(album.albumArtist ?: album.artistLine)
+                                    }
                                 }
                             }
                         }
