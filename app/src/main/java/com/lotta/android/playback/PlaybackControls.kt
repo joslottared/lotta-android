@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -70,6 +71,8 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
     var currentIndex by remember { mutableIntStateOf(-1) }
     var repeatMode by remember { mutableIntStateOf(Player.REPEAT_MODE_OFF) }
     var shuffleEnabled by remember { mutableStateOf(false) }
+    var hasNextTrack by remember { mutableStateOf(false) }
+    var hasPreviousTrack by remember { mutableStateOf(false) }
 
     DisposableEffect(context) {
         val token = SessionToken(context, ComponentName(context, MediaPlaybackService::class.java))
@@ -90,6 +93,8 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                     currentIndex = player.currentMediaItemIndex
                     repeatMode = player.repeatMode
                     shuffleEnabled = player.shuffleModeEnabled
+                    hasNextTrack = player.hasNextMediaItem()
+                    hasPreviousTrack = player.hasPreviousMediaItem()
                     queueVersion++
                 }
                 refresh()
@@ -152,6 +157,10 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                 Text(title, maxLines = 1, fontWeight = FontWeight.SemiBold)
                 Text(artist, maxLines = 1, style = MaterialTheme.typography.bodySmall)
             }
+            TextButton(
+                onClick = { showNowPlaying = true; showLyrics = true },
+                enabled = connected && trackId.isNotBlank()
+            ) { Text("♫ Letras") }
             Button(onClick = { controller?.let { if (it.isPlaying) it.pause() else it.play() } }, enabled = connected) {
                 Text(if (playing) "Ⅱ" else "▶")
             }
@@ -206,11 +215,17 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                         Button(onClick = { controller?.shuffleModeEnabled = !shuffleEnabled }, enabled = connected) {
                             Text(if (shuffleEnabled) "Aleatorio ✓" else "Aleatorio")
                         }
-                        Button(onClick = { controller?.seekToPreviousMediaItem() }, enabled = connected) { Text("|◀") }
+                        Button(
+                            onClick = { runCatching { controller?.let { if (it.hasPreviousMediaItem()) it.seekToPreviousMediaItem() } } },
+                            enabled = connected && hasPreviousTrack
+                        ) { Text("|◀") }
                         Button(onClick = { controller?.let { if (it.isPlaying) it.pause() else it.play() } }, enabled = connected) {
                             Text(if (playing) "Ⅱ" else "▶")
                         }
-                        Button(onClick = { controller?.seekToNextMediaItem() }, enabled = connected) { Text("▶|") }
+                        Button(
+                            onClick = { runCatching { controller?.let { if (it.hasNextMediaItem()) it.seekToNextMediaItem() } } },
+                            enabled = connected && hasNextTrack
+                        ) { Text("▶|") }
                         Button(onClick = {
                             val next = when (repeatMode) {
                                 Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
@@ -229,8 +244,9 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("LETRAS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(if (showLyrics) "Ocultar" else "Mostrar", Modifier.clickable { showLyrics = !showLyrics },
-                            color = MaterialTheme.colorScheme.primary)
+                        TextButton(onClick = { showLyrics = !showLyrics }) {
+                            Text(if (showLyrics) "Ocultar" else "♫ Mostrar letras")
+                        }
                     }
                     if (showLyrics) {
                         when {
