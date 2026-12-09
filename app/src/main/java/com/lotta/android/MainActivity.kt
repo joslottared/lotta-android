@@ -49,6 +49,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.unit.Dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.lotta.android.data.JellyfinClient
 import com.lotta.android.data.JellyfinItem
 import com.lotta.android.data.OfflineDownloadRepository
@@ -421,7 +422,13 @@ private fun AlbumGrid(
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     AsyncImage(
-                        model = client.imageUrl(album.id, 320),
+                        model = ImageRequest.Builder(LocalContext.current)
+                            .data(client.imageUrl(album.id, 256))
+                            .memoryCacheKey("album-thumb-${album.id}")
+                            .diskCacheKey("album-thumb-${album.id}")
+                            .size(256)
+                            .crossfade(false)
+                            .build(),
                         contentDescription = "Portada de ${album.name}",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxWidth().aspectRatio(1f)
