@@ -7,6 +7,8 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.lotta.android.data.JellyfinClient
+import com.lotta.android.data.JellyfinItem
 
 class MediaPlaybackService : MediaSessionService() {
     private var exoPlayer: ExoPlayer? = null
@@ -19,15 +21,23 @@ class MediaPlaybackService : MediaSessionService() {
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        if (intent?.action == ACTION_PLAY) {
-            val url = intent.getStringExtra(EXTRA_URL)
-            if (!url.isNullOrBlank()) {
-                val metadata = MediaMetadata.Builder()
-                    .setTitle(intent.getStringExtra(EXTRA_TITLE) ?: "Sin título")
-                    .setArtist(intent.getStringExtra(EXTRA_ARTIST) ?: "Artista desconocido")
-                    .setArtworkUri(intent.getStringExtra(EXTRA_ARTWORK)?.let(android.net.Uri::parse))
-                    .build()
-                exoPlayer?.setMediaItem(MediaItem.Builder().setUri(url).setMediaMetadata(metadata).build())
+        if (intent?.action == ACTION_PLAY_QUEUE) {
+            val urls = intent.getStringArrayListExtra(EXTRA_URLS).orEmpty()
+            val titles = intent.getStringArrayListExtra(EXTRA_TITLES).orEmpty()
+            val artists = intent.getStringArrayListExtra(EXTRA_ARTISTS).orEmpty()
+            val artwork = intent.getStringArrayListExtra(EXTRA_ARTWORKS).orEmpty()
+            if (urls.isNotEmpty() && urls.size == titles.size && urls.size == artists.size) {
+                val items = urls.indices.map { index ->
+                    val metadata = MediaMetadata.Builder()
+                        .setTitle(titles[index])
+                        .setArtist(artists[index])
+                        .setArtworkUri(artwork.getOrNull(index)?.takeIf { it.isNotBlank() }?.let(android.net.Uri::parse))
+                        .build()
+                    MediaItem.Builder().setMediaId(index.toString()).setUri(urls[index])
+                        .setMediaMetadata(metadata).build()
+                }
+                val startIndex = intent.getIntExtra(EXTRA_START_INDEX, 0).coerceIn(items.indices)
+                exoPlayer?.setMediaItems(items, startIndex, 0L)
                 exoPlayer?.prepare()
                 exoPlayer?.play()
             }
@@ -43,18 +53,22 @@ class MediaPlaybackService : MediaSessionService() {
         super.onDestroy()
     }
     companion object {
-        private const val ACTION_PLAY = "com.lotta.android.action.PLAY"
-        private const val EXTRA_URL = "com.lotta.android.extra.URL"
-        private const val EXTRA_TITLE = "com.lotta.android.extra.TITLE"
-        private const val EXTRA_ARTIST = "com.lotta.android.extra.ARTIST"
-        private const val EXTRA_ARTWORK = "com.lotta.android.extra.ARTWORK"
-        fun play(context: Context, url: String, title: String, artist: String, artworkUrl: String?) {
+        private const val ACTION_PLAY_QUEUE = "com.lotta.android.action.PLAY_QUEUE"
+        private const val EXTRA_URLS = "com.lotta.android.extra.URLS"
+        private const val EXTRA_TITLES = "com.lotta.android.extra.TITLES"
+        private const val EXTRA_ARTISTS = "com.lotta.android.extra.ARTISTS"
+        private const val EXTRA_ARTWORKS = "com.lotta.android.extra.ARTWORKS"
+        private const val EXTRA_START_INDEX = "com.lotta.android.extra.START_INDEX"
+
+        fun playQueue(context: Context, tracks: List<JellyfinItem>, startIndex: Int, client: JellyfinClient) {
+            if (tracks.isEmpty()) return
             val intent = Intent(context, MediaPlaybackService::class.java).apply {
-                action = ACTION_PLAY
-                putExtra(EXTRA_URL, url)
-                putExtra(EXTRA_TITLE, title)
-                putExtra(EXTRA_ARTIST, artist)
-                putExtra(EXTRA_ARTWORK, artworkUrl)
+                action = ACTION_PLAY_QUEUE
+                putStringArrayListExtra(EXTRA_URLS, ArrayList(tracks.map { client.audioUrl(it.id) }))
+                putStringArrayListExtra(EXTRA_TITLES, ArrayList(tracks.map { it.name }))
+                putStringArrayListExtra(EXTRA_ARTISTS, ArrayList(tracks.map { it.artistLine }))
+                putStringArrayListExtra(EXTRA_ARTWORKS, ArrayList(tracks.map { client.imageUrl(it.albumId ?: it.id) }))
+                putExtra(EXTRA_START_INDEX, startIndex)
             }
             context.startForegroundService(intent)
         }
