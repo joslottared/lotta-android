@@ -46,7 +46,7 @@ The app is still missing important user-facing features and needs device/server 
 - Android Studio (current stable)
 - JDK 17
 - Android SDK Platform 35
-- Gradle 8.11+
+- Gradle 8.11.1+
 - Android Gradle Plugin 8.9.1
 
 Open the repository in Android Studio and sync Gradle. GitHub Actions runs gradle :app:assembleDebug on pushes and pull requests to main.
