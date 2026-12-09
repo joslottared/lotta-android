@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -113,7 +114,16 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
         lyricsError = null
         if (trackId.isNotBlank()) {
             lyricsLoading = true
-            runCatching { client.lyrics(trackId) }
+            runCatching {
+                val lyricItem = com.lotta.android.data.JellyfinItem(
+                    id = trackId, name = title, type = "Audio", album = null, albumId = null,
+                    albumArtist = artist, artists = artist.split(",").map { it.trim() }.filter { it.isNotBlank() },
+                    runTimeTicks = duration.toLong().takeIf { it > 0L }?.times(10_000L),
+                    indexNumber = null, parentIndexNumber = null, imageTag = null, childCount = null,
+                    mediaType = "Audio", playlistItemId = null, genres = emptyList(), isFavorite = false
+                )
+                client.lyrics(lyricItem)
+            }
                 .onSuccess { lyrics = it }
                 .onFailure { lyricsError = it.message ?: "No se pudieron cargar las letras." }
             lyricsLoading = false
@@ -229,7 +239,12 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                             lyrics == null -> Text("No hay letras disponibles para esta canción.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             else -> {
                                 val currentLine = lyrics?.currentLine(position / 1000.0)
-                                LazyColumn(Modifier.fillMaxWidth().height(190.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                val lyricsListState = rememberLazyListState()
+                                LaunchedEffect(currentLine) {
+                                    if (currentLine != null) lyricsListState.animateScrollToItem((currentLine - 2).coerceAtLeast(0))
+                                }
+                                LazyColumn(state = lyricsListState, modifier = Modifier.fillMaxWidth().height(190.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     itemsIndexed(lyrics!!.lines) { index, line ->
                                         Text(
                                             line.text,
