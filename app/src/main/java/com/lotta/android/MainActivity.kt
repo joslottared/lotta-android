@@ -217,10 +217,9 @@ private fun LottaScreen() {
 private fun TrackList(tracks: List<JellyfinItem>, client: JellyfinClient, context: android.content.Context) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         items(tracks, key = { it.id }) { track ->
+            val index = tracks.indexOf(track)
             Row(Modifier.fillMaxWidth().clickable {
-                val quality = 999_999_999
-                MediaPlaybackService.play(context, client.audioUrl(track.id, quality),
-                    track.name, track.artistLine, client.imageUrl(track.albumId ?: track.id))
+                MediaPlaybackService.playQueue(context, tracks, index, client)
             }.padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text(track.name, style = MaterialTheme.typography.titleMedium)
