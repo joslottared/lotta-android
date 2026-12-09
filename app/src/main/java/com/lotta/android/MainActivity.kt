@@ -163,11 +163,14 @@ private fun LottaScreen() {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isTablet = maxWidth >= 840.dp
         Scaffold(bottomBar = {
-            if (!isTablet) {
-                NavigationBar {
-                    listOf("Inicio", "Biblioteca", "Buscar", "Favoritos").forEachIndexed { index, label ->
-                        NavigationBarItem(selected = tab == index, onClick = { tab = index },
-                            icon = { Text(listOf("⌂", "▤", "⌕", "♡")[index]) }, label = { Text(label) })
+            Column {
+                PlaybackControls(context, client, Modifier.fillMaxWidth())
+                if (!isTablet) {
+                    NavigationBar {
+                        listOf("Inicio", "Biblioteca", "Buscar", "Favoritos").forEachIndexed { index, label ->
+                            NavigationBarItem(selected = tab == index, onClick = { tab = index },
+                                icon = { Text(listOf("⌂", "▤", "⌕", "♡")[index]) }, label = { Text(label) })
+                        }
                     }
                 }
             }
@@ -376,7 +379,6 @@ private fun LottaScreen() {
                     TrackList(tracks, client, context)
                 }
             }
-            PlaybackControls(context, client, Modifier.fillMaxWidth().padding(top = 8.dp))
             if (loading) CircularProgressIndicator()
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
