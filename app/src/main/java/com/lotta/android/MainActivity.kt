@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.lotta.android.data.JellyfinClient
 import com.lotta.android.data.JellyfinItem
 import com.lotta.android.data.OfflineDownloadRepository
@@ -48,8 +52,26 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+private val LottaColors = darkColorScheme(
+    primary = Color(0xFFB8A7FF),
+    onPrimary = Color(0xFF21164A),
+    secondary = Color(0xFF9CCBFF),
+    background = Color(0xFF0B0B10),
+    surface = Color(0xFF17171F),
+    surfaceVariant = Color(0xFF242430),
+    onBackground = Color(0xFFF4F1FA),
+    onSurface = Color(0xFFF4F1FA),
+    onSurfaceVariant = Color(0xFFB9B5C5)
+)
+
+@Composable
 private fun LottaApp() {
-    MaterialTheme {
+    MaterialTheme(colorScheme = LottaColors, shapes = MaterialTheme.shapes.copy(
+        extraSmall = RoundedCornerShape(10.dp),
+        small = RoundedCornerShape(14.dp),
+        medium = RoundedCornerShape(20.dp),
+        large = RoundedCornerShape(26.dp)
+    )) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             LottaScreen()
         }
@@ -97,10 +119,10 @@ private fun LottaScreen() {
     }
 
     if (!connected) {
-        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Spacer(Modifier.height(20.dp))
-            Text("Lotta", style = MaterialTheme.typography.displaySmall)
-            Text("Tu música de Jellyfin, contigo.", style = MaterialTheme.typography.bodyLarge)
+            Text("lotta", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
+            Text("Toda tu música. En un solo lugar.", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(server, { server = it }, label = { Text("Servidor") },
                 placeholder = { Text("192.168.1.10:8096 o https://…") },
@@ -156,9 +178,9 @@ private fun LottaScreen() {
                         }
                     }
                 }
-                Column(Modifier.weight(1f).fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
+                Column(Modifier.weight(1f).fillMaxSize().padding(horizontal = if (isTablet) 30.dp else 18.dp, vertical = 18.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Lotta", style = MaterialTheme.typography.headlineMedium)
+                Text("lotta", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
                 Button(onClick = {
                     client.signOut()
                     connected = false
@@ -172,7 +194,7 @@ private fun LottaScreen() {
             }
             when (tab) {
                 0 -> {
-                    Text("Tu música", style = MaterialTheme.typography.titleLarge)
+                    Text("Escucha a tu manera", style = MaterialTheme.typography.headlineMedium)
                     Text("Bibliotecas: ${libraries.size} · Álbumes: ${albums.size}",
                         style = MaterialTheme.typography.bodySmall)
                     if (isTablet) {
