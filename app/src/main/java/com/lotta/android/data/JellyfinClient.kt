@@ -59,6 +59,7 @@ class JellyfinClient(context:Context) {
         "IncludeItemTypes" to "MusicAlbum","Recursive" to "true","SortBy" to "SortName",
         "SortOrder" to "Ascending","Fields" to "ChildCount,Genres,ImageTags,UserData"))
     suspend fun artists()=getItems("Artists/AlbumArtists",mapOf("SortBy" to "SortName","SortOrder" to "Ascending"))
+    suspend fun artistAlbums(id:String)=getItems("Artists/$id/Albums",mapOf("SortBy" to "ProductionYear,SortName","SortOrder" to "Descending","Fields" to "ChildCount,Genres,ImageTags"))
     suspend fun tracks(albumId:String)=getItems("Users/${requireSession().userId}/Items",mapOf(
         "ParentId" to albumId,"IncludeItemTypes" to "Audio","Recursive" to "true",
         "SortBy" to "ParentIndexNumber,IndexNumber,SortName","Fields" to "MediaSources,Genres,ImageTags,UserData"))
