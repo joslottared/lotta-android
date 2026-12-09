@@ -67,6 +67,7 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
     var playing by remember { mutableStateOf(false) }
     var duration by remember { mutableFloatStateOf(0f) }
     var position by remember { mutableFloatStateOf(0f) }
+    var isSeeking by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
     var showNowPlaying by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
@@ -94,7 +95,9 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                     artworkUrl = player.currentMediaItem?.mediaMetadata?.artworkUri?.toString()
                     trackId = player.currentMediaItem?.mediaId.orEmpty()
                     playing = player.isPlaying
-                    duration = player.duration.coerceAtLeast(0L).toFloat()
+                    val mediaDuration = player.currentMediaItem?.mediaMetadata?.extras
+                        ?.getLong(MediaPlaybackService.EXTRA_DURATION_MS, 0L) ?: 0L
+                    duration = (player.duration.takeIf { it > 0L } ?: mediaDuration).coerceAtLeast(0L).toFloat()
                     position = player.currentPosition.coerceAtLeast(0L).toFloat()
                     currentIndex = player.currentMediaItemIndex
                     repeatMode = player.repeatMode
@@ -143,7 +146,9 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
 
     LaunchedEffect(controller, playing) {
         while (controller != null && playing) {
-            position = controller?.currentPosition?.coerceAtLeast(0L)?.toFloat() ?: 0f
+            if (!isSeeking) {
+                position = controller?.currentPosition?.coerceAtLeast(0L)?.toFloat() ?: 0f
+            }
             delay(250)
         }
     }
@@ -290,8 +295,14 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                             }
                             Slider(
                                 value = if (duration > 0f) (position / duration).coerceIn(0f, 1f) else 0f,
-                                onValueChange = { fraction -> if (duration > 0f) position = fraction * duration },
-                                onValueChangeFinished = { if (duration > 0f) controller?.seekTo(position.toLong()) },
+                                onValueChange = { fraction ->
+                                    isSeeking = true
+                                    if (duration > 0f) position = fraction * duration
+                                },
+                                onValueChangeFinished = {
+                                    if (duration > 0f) controller?.seekTo(position.toLong())
+                                    isSeeking = false
+                                },
                                 enabled = connected && duration > 0f
                             )
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
