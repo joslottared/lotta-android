@@ -38,6 +38,19 @@ class JellyfinModelsTest {
         assertTrue(lyrics.isSynchronized)
     }
 
+    @Test fun parsesLrcMultipleTimestampsAndFractions() {
+        val parsed = LRCLibClient().parseLrc("""
+            [ar:Artist]
+            [00:01.20][00:02.5]Repeated lyric
+            [01:03,250]Next lyric
+        """.trimIndent())
+        assertEquals(3, parsed.size)
+        assertEquals("Repeated lyric", parsed[0].text)
+        assertEquals(1.2, parsed[0].startSeconds!!, 0.001)
+        assertEquals(2.5, parsed[1].startSeconds!!, 0.001)
+        assertEquals(63.25, parsed[2].startSeconds!!, 0.001)
+    }
+
     @Test fun unsynchronizedLyricsHaveNoActiveLine() {
         val lyrics = JellyfinLyrics(listOf(JellyfinLyricLine("Verse", null)))
         assertFalse(lyrics.isSynchronized)
