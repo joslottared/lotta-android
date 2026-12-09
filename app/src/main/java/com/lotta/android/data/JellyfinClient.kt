@@ -93,6 +93,8 @@ class JellyfinClient(context:Context) {
         execute(Request.Builder().url(buildUrl("Playlists/$id/Items",mapOf("entryIds" to entryIds.joinToString(","))))
             .header("Authorization",authHeader()).delete().build())
     }
+    suspend fun lyrics(item:JellyfinItem):JellyfinLyrics? = lyrics(item.id) ?: LRCLibClient().lyricsFor(item)
+
     suspend fun lyrics(id:String):JellyfinLyrics?=withContext(Dispatchers.IO){
         try{
             val json=executeJson(Request.Builder().url(buildUrl("Audio/$id/Lyrics")).header("Authorization",authHeader()).get().build())
