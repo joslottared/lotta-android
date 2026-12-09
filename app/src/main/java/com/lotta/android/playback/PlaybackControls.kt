@@ -108,7 +108,7 @@ fun PlaybackControls(context: Context, modifier: Modifier = Modifier) {
                 Button(onClick = { controller?.seekToNextMediaItem() }, enabled = connected) { Text("Siguiente") }
             }
             Button(onClick = { showQueue = !showQueue }, enabled = connected && (controller?.mediaItemCount ?: 0) > 0) {
-                Text(if (showQueue) "Ocultar cola" else "Ver cola (\${controller?.mediaItemCount ?: 0})")
+                Text(if (showQueue) "Ocultar cola" else "Ver cola (${controller?.mediaItemCount ?: 0})")
             }
             if (showQueue) {
                 Text("Cola de reproducción")
