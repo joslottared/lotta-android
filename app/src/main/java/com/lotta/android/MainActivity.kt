@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyVerticalGrid
+import androidx.compose.foundation.lazy.GridCells
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.darkColorScheme
@@ -31,6 +33,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -39,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.aspectRatio
 import androidx.compose.ui.unit.Dp
 import coil.compose.AsyncImage
 import com.lotta.android.data.JellyfinClient
@@ -201,61 +205,52 @@ private fun LottaScreen() {
             }
             when (tab) {
                 0 -> {
-                    Text("Escucha a tu manera", style = MaterialTheme.typography.headlineMedium)
-                    Text("Bibliotecas: ${libraries.size} · Álbumes: ${albums.size}",
-                        style = MaterialTheme.typography.bodySmall)
-                    if (isTablet) {
-                        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            LazyColumn(Modifier.weight(0.42f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(albums, key = { it.id }) { album ->
-                                    Card(Modifier.fillMaxWidth().clickable {
-                                        selectedAlbum = album
-                                        loading = true
-                                        scope.launch {
-                                            runCatching { tracks = client.tracks(album.id) }.onFailure { error = it.message }
-                                            loading = false
-                                        }
-                                    }) {
-                                        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                            AlbumArtwork(album, client, 76.dp)
-                                            Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.Center) {
-                                                Text(album.name, style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                                                Text(album.albumArtist ?: album.artistLine, style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            Column(Modifier.weight(0.58f)) {
-                                selectedAlbum?.let { album ->
-                                    Text(album.name, style = MaterialTheme.typography.titleLarge)
-                                    Text(album.albumArtist ?: album.artistLine)
-                                    TrackList(tracks, client, context)
-                                } ?: Text("Selecciona un álbum para ver sus canciones.")
+                    Text(
+                        "Tu colección",
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+                    Text(
+                        "${albums.size} álbumes",
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    val albumSelected = selectedAlbum
+                    if (albumSelected == null) {
+                        AlbumGrid(albums, client, isTablet) { album ->
+                            selectedAlbum = album
+                            loading = true
+                            scope.launch {
+                                runCatching { tracks = client.tracks(album.id) }
+                                    .onFailure { error = it.message }
+                                loading = false
                             }
                         }
                     } else {
-                        selectedAlbum?.let { album ->
-                            Button(onClick = { selectedAlbum = null; tracks = emptyList() }) { Text("← Álbumes") }
-                            Text(album.name, style = MaterialTheme.typography.titleLarge)
-                            TrackList(tracks, client, context)
-                        } ?: LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(albums, key = { it.id }) { album ->
-                                Card(Modifier.fillMaxWidth().clickable {
-                                    selectedAlbum = album
-                                    loading = true
-                                    scope.launch {
-                                        runCatching { tracks = client.tracks(album.id) }.onFailure { error = it.message }
-                                        loading = false
-                                    }
-                                }) {
-                                    Column(Modifier.padding(14.dp)) {
-                                        Text(album.name, style = MaterialTheme.typography.titleMedium)
-                                        Text(album.albumArtist ?: album.artistLine, style = MaterialTheme.typography.bodySmall)
-                                    }
+                        Column(
+                            Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                                Button(onClick = { selectedAlbum = null; tracks = emptyList() }) {
+                                    Text("← Todos los álbumes")
                                 }
                             }
+                            AlbumArtwork(albumSelected, client, if (isTablet) 220.dp else 176.dp)
+                            Text(
+                                albumSelected.name,
+                                style = MaterialTheme.typography.titleLarge,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                            Text(
+                                albumSelected.albumArtist ?: albumSelected.artistLine,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                            TrackList(tracks, client, context)
                         }
                     }
                 }
@@ -381,6 +376,60 @@ private fun LottaScreen() {
             }
             if (loading) CircularProgressIndicator()
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun AlbumGrid(
+    albums: List<JellyfinItem>,
+    client: JellyfinClient,
+    isTablet: Boolean,
+    onAlbumClick: (JellyfinItem) -> Unit
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = if (isTablet) 176.dp else 148.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            top = 8.dp, bottom = 16.dp, start = 2.dp, end = 2.dp
+        ),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        items(albums, key = { it.id }) { album ->
+            Card(
+                Modifier.fillMaxWidth().clickable { onAlbumClick(album) }
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    AsyncImage(
+                        model = client.imageUrl(album.id, 640),
+                        contentDescription = "Portada de ${album.name}",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                    )
+                    Text(
+                        album.name,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                    Text(
+                        album.albumArtist ?: album.artistLine,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
                 }
             }
         }
