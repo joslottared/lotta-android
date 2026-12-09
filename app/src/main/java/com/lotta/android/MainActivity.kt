@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -119,15 +122,29 @@ private fun LottaScreen() {
         return
     }
 
-    Scaffold(bottomBar = {
-        NavigationBar {
-            listOf("Inicio", "Biblioteca", "Buscar", "Favoritos").forEachIndexed { index, label ->
-                NavigationBarItem(selected = tab == index, onClick = { tab = index },
-                    icon = { Text(listOf("⌂", "▤", "⌕", "♡")[index]) }, label = { Text(label) })
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val isTablet = maxWidth >= 840.dp
+        Scaffold(bottomBar = {
+            if (!isTablet) {
+                NavigationBar {
+                    listOf("Inicio", "Biblioteca", "Buscar", "Favoritos").forEachIndexed { index, label ->
+                        NavigationBarItem(selected = tab == index, onClick = { tab = index },
+                            icon = { Text(listOf("⌂", "▤", "⌕", "♡")[index]) }, label = { Text(label) })
+                    }
+                }
             }
-        }
-    }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp, vertical = 12.dp)) {
+        }) { padding ->
+            Row(Modifier.fillMaxSize().padding(padding)) {
+                if (isTablet) {
+                    NavigationRail {
+                        listOf("Inicio", "Biblioteca", "Buscar", "Favoritos").forEachIndexed { index, label ->
+                            NavigationRailItem(selected = tab == index, onClick = { tab = index },
+                                icon = { Text(listOf("⌂", "▤", "⌕", "♡")[index]) },
+                                label = { Text(label) }, alwaysShowLabel = true)
+                        }
+                    }
+                }
+                Column(Modifier.weight(1f).fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Lotta", style = MaterialTheme.typography.headlineMedium)
                 Button(onClick = {
@@ -209,6 +226,8 @@ private fun LottaScreen() {
             }
             if (loading) CircularProgressIndicator()
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            }
         }
     }
 }
