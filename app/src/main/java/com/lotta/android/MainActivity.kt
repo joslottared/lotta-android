@@ -376,7 +376,7 @@ private fun LottaScreen() {
                     TrackList(tracks, client, context)
                 }
             }
-            PlaybackControls(context, Modifier.fillMaxWidth().padding(top = 8.dp))
+            PlaybackControls(context, client, Modifier.fillMaxWidth().padding(top = 8.dp))
             if (loading) CircularProgressIndicator()
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
