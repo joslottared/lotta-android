@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -171,145 +172,181 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
     }
 
     if (showNowPlaying) {
-        Dialog(onDismissRequest = { showNowPlaying = false }) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
-                color = MaterialTheme.colorScheme.surface
+        Dialog(
+            onDismissRequest = { showNowPlaying = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            BoxWithConstraints(
+                Modifier.fillMaxSize().background(Color.Black)
             ) {
-                Column(
-                    Modifier.fillMaxWidth().padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("REPRODUCIENDO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        Text("⌄", Modifier.clickable { showNowPlaying = false })
+                val landscape = maxWidth > maxHeight
+                val cardHeight = if (landscape) (maxHeight * 0.62f).coerceIn(220.dp, 420.dp)
+                    else (maxHeight * 0.58f).coerceIn(300.dp, 560.dp)
+                Box(Modifier.fillMaxSize()) {
+                    if (artworkUrl != null) {
+                        AsyncImage(
+                            model = artworkUrl,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize().blur(42.dp),
+                            contentScale = ContentScale.Crop
+                        )
                     }
-                    Box(
-                        Modifier.fillMaxWidth(0.88f).aspectRatio(1f).clip(RoundedCornerShape(20.dp))
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.68f)))
+                    Column(
+                        Modifier.fillMaxSize().padding(
+                            horizontal = if (landscape) 34.dp else 20.dp,
+                            vertical = if (landscape) 18.dp else 24.dp
+                        ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (artworkUrl != null) {
-                            AsyncImage(
-                                model = artworkUrl,
-                                contentDescription = "Portada de $title",
-                                modifier = Modifier.fillMaxSize().then(if (showLyrics) Modifier.blur(22.dp) else Modifier),
-                                contentScale = ContentScale.Crop
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("REPRODUCIENDO", style = MaterialTheme.typography.labelMedium,
+                                color = Color.White.copy(alpha = 0.78f))
+                            Text("⌄", Modifier.clickable { showNowPlaying = false }.padding(8.dp),
+                                color = Color.White, style = MaterialTheme.typography.titleLarge)
+                        }
+                        Box(
+                            Modifier.fillMaxWidth().weight(1f, fill = false)
+                                .height(cardHeight).widthIn(max = if (landscape) 760.dp else 620.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                        ) {
+                            if (artworkUrl != null) {
+                                AsyncImage(
+                                    model = artworkUrl,
+                                    contentDescription = "Portada de $title",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Box(Modifier.fillMaxSize().background(Color(0xFF25232D)))
+                            }
+                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f)))
+                            when {
+                                lyricsLoading && showLyrics -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text("Buscando letras…", color = Color.White)
+                                }
+                                lyricsError != null && showLyrics -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                                    Text(lyricsError!!, color = Color.White, textAlign = TextAlign.Center)
+                                }
+                                lyrics == null && showLyrics -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                                    Text("No hay letras disponibles para esta canción.", color = Color.White,
+                                        textAlign = TextAlign.Center)
+                                }
+                                showLyrics && lyrics != null -> {
+                                    val currentLine = lyrics!!.currentLine(position / 1000.0)
+                                    val listState = rememberLazyListState()
+                                    LaunchedEffect(currentLine) {
+                                        if (currentLine != null && currentLine in lyrics!!.lines.indices) {
+                                            listState.animateScrollToItem((currentLine - 1).coerceAtLeast(0))
+                                        }
+                                    }
+                                    LazyColumn(
+                                        state = listState,
+                                        modifier = Modifier.fillMaxSize().padding(
+                                            horizontal = if (landscape) 34.dp else 24.dp,
+                                            vertical = 22.dp
+                                        ),
+                                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                                    ) {
+                                        itemsIndexed(lyrics!!.lines) { index, line ->
+                                            val active = index == currentLine
+                                            Text(
+                                                line.text,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                textAlign = TextAlign.Start,
+                                                style = if (active) MaterialTheme.typography.headlineSmall
+                                                    else MaterialTheme.typography.titleMedium,
+                                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                                color = Color.White.copy(alpha = if (active) 1f else 0.58f)
+                                            )
+                                        }
+                                    }
+                                }
+                                else -> Column(
+                                    Modifier.fillMaxSize().padding(24.dp),
+                                    verticalArrangement = Arrangement.Bottom
+                                ) {
+                                    Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.Bold)
+                                    Text(artist, color = Color.White.copy(alpha = 0.8f))
+                                }
+                            }
+                        }
+                        Column(
+                            Modifier.fillMaxWidth().widthIn(max = 760.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            if (showLyrics) {
+                                Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(artist, color = Color.White.copy(alpha = 0.7f),
+                                    style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                            }
+                            Slider(
+                                value = if (duration > 0f) (position / duration).coerceIn(0f, 1f) else 0f,
+                                onValueChange = { fraction -> if (duration > 0f) position = fraction * duration },
+                                onValueChangeFinished = { if (duration > 0f) controller?.seekTo(position.toLong()) },
+                                enabled = connected && duration > 0f
                             )
-                        } else {
-                            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                Text("♪", Modifier.fillMaxSize(), textAlign = TextAlign.Center,
-                                    style = MaterialTheme.typography.displayLarge)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(formatTime(position), color = Color.White.copy(alpha = 0.85f))
+                                Text(formatTime(duration), color = Color.White.copy(alpha = 0.85f))
                             }
                         }
-                        if (showLyrics) {
-                            Surface(Modifier.fillMaxSize(), color = Color.Black.copy(alpha = 0.58f)) {
-                                when {
-                                    lyricsLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        Text("Buscando letras…", color = Color.White)
-                                    }
-                                    lyricsError != null -> Box(Modifier.fillMaxSize().padding(18.dp), contentAlignment = Alignment.Center) {
-                                        Text(lyricsError!!, color = Color.White, textAlign = TextAlign.Center)
-                                    }
-                                    lyrics == null -> Box(Modifier.fillMaxSize().padding(18.dp), contentAlignment = Alignment.Center) {
-                                        Text("No hay letras disponibles para esta canción.", color = Color.White, textAlign = TextAlign.Center)
-                                    }
-                                    else -> {
-                                        val currentLine = lyrics?.currentLine(position / 1000.0)
-                                        val lyricsListState = rememberLazyListState()
-                                        LaunchedEffect(currentLine) {
-                                            if (currentLine != null && currentLine in lyrics!!.lines.indices) {
-                                                lyricsListState.animateScrollToItem((currentLine - 2).coerceAtLeast(0))
-                                            }
-                                        }
-                                        LazyColumn(
-                                            state = lyricsListState,
-                                            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 18.dp),
-                                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally
-                                        ) {
-                                            itemsIndexed(lyrics!!.lines) { index, line ->
-                                                Text(
-                                                    line.text,
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    textAlign = TextAlign.Center,
-                                                    style = if (index == currentLine) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-                                                    fontWeight = if (index == currentLine) FontWeight.Bold else FontWeight.Normal,
-                                                    color = if (index == currentLine) Color.White else Color.White.copy(alpha = 0.72f)
-                                                )
-                                            }
-                                        }
-                                    }
+                        Row(
+                            Modifier.fillMaxWidth().widthIn(max = 760.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(onClick = { controller?.shuffleModeEnabled = !shuffleEnabled },
+                                enabled = connected) {
+                                Text(if (shuffleEnabled) "Aleatorio ✓" else "Aleatorio", color = Color.White)
+                            }
+                            Button(
+                                onClick = { runCatching { controller?.let { p ->
+                                    val i = p.currentMediaItemIndex - 1
+                                    if (i >= 0 && i < p.mediaItemCount) { p.seekTo(i, 0L); if (p.playbackState == Player.STATE_IDLE) p.prepare(); p.play() }
+                                } } },
+                                enabled = connected && hasPreviousTrack
+                            ) { Text("|◀") }
+                            Button(onClick = { controller?.let { if (it.isPlaying) it.pause() else it.play() } },
+                                enabled = connected) { Text(if (playing) "Ⅱ" else "▶") }
+                            Button(
+                                onClick = { runCatching { controller?.let { p ->
+                                    val i = p.currentMediaItemIndex + 1
+                                    if (i >= 0 && i < p.mediaItemCount) { p.seekTo(i, 0L); if (p.playbackState == Player.STATE_IDLE) p.prepare(); p.play() }
+                                } } },
+                                enabled = connected && hasNextTrack
+                            ) { Text("▶|") }
+                            TextButton(onClick = {
+                                repeatMode = when (repeatMode) {
+                                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                                    else -> Player.REPEAT_MODE_OFF
                                 }
+                                controller?.repeatMode = repeatMode
+                            }, enabled = connected) {
+                                Text(when (repeatMode) {
+                                    Player.REPEAT_MODE_ALL -> "Repetir todo"
+                                    Player.REPEAT_MODE_ONE -> "Repetir 1"
+                                    else -> "Repetir"
+                                }, color = Color.White)
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().widthIn(max = 760.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { showLyrics = !showLyrics },
+                                enabled = connected && trackId.isNotBlank()) {
+                                Text(if (showLyrics) "▣ Ver portada" else "♫ Letras", color = Color.White)
+                            }
+                            TextButton(onClick = { showNowPlaying = false }) {
+                                Text("Cerrar", color = Color.White)
                             }
                         }
                     }
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2)
-                        Text(artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Slider(
-                        value = if (duration > 0f) (position / duration).coerceIn(0f, 1f) else 0f,
-                        onValueChange = { fraction -> position = fraction * duration },
-                        onValueChangeFinished = { controller?.seekTo(position.toLong()) },
-                        enabled = connected && duration > 0f
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(formatTime(position))
-                        Text(formatTime(duration))
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = { controller?.shuffleModeEnabled = !shuffleEnabled }, enabled = connected) {
-                            Text(if (shuffleEnabled) "Aleatorio ✓" else "Aleatorio")
-                        }
-                        Button(
-                            onClick = { runCatching { controller?.let { player ->
-                                val previousIndex = player.currentMediaItemIndex - 1
-                                if (previousIndex >= 0 && previousIndex < player.mediaItemCount) {
-                                    player.seekTo(previousIndex, 0L)
-                                    if (player.playbackState == Player.STATE_IDLE) player.prepare()
-                                    player.play()
-                                }
-                            } } },
-                            enabled = connected && hasPreviousTrack
-                        ) { Text("|◀") }
-                        Button(onClick = { controller?.let { if (it.isPlaying) it.pause() else it.play() } }, enabled = connected) {
-                            Text(if (playing) "Ⅱ" else "▶")
-                        }
-                        Button(
-                            onClick = { runCatching { controller?.let { player ->
-                                val nextIndex = player.currentMediaItemIndex + 1
-                                if (nextIndex >= 0 && nextIndex < player.mediaItemCount) {
-                                    player.seekTo(nextIndex, 0L)
-                                    if (player.playbackState == Player.STATE_IDLE) player.prepare()
-                                    player.play()
-                                }
-                            } } },
-                            enabled = connected && hasNextTrack
-                        ) { Text("▶|") }
-                        Button(onClick = {
-                            val next = when (repeatMode) {
-                                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                                else -> Player.REPEAT_MODE_OFF
-                            }
-                            controller?.repeatMode = next
-                            repeatMode = next
-                        }, enabled = connected) {
-                            Text(when (repeatMode) {
-                                Player.REPEAT_MODE_ALL -> "Repetir todo"
-                                Player.REPEAT_MODE_ONE -> "Repetir 1"
-                                else -> "Repetir"
-                            })
-                        }
-                    }
-                    TextButton(
-                        onClick = { showLyrics = !showLyrics },
-                        enabled = connected && trackId.isNotBlank()
-                    ) {
-                        Text(if (showLyrics) "▣ Ver portada" else "♫ Ver letras")
-                    }
-                    Button(onClick = { showNowPlaying = false }, modifier = Modifier.fillMaxWidth()) { Text("Cerrar") }
                 }
             }
         }
