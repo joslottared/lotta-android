@@ -23,6 +23,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -51,7 +53,6 @@ import com.lotta.android.data.JellyfinItem
 import com.lotta.android.data.OfflineDownloadRepository
 import com.lotta.android.playback.MediaPlaybackService
 import com.lotta.android.playback.PlaybackControls
-import com.lotta.android.playback.LyricsDialog
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -453,25 +454,36 @@ private fun AlbumArtwork(item: JellyfinItem, client: JellyfinClient, size: Dp) {
 private fun TrackList(tracks: List<JellyfinItem>, client: JellyfinClient, context: android.content.Context) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         items(tracks, key = { it.id }) { track ->
-            var showLyrics by remember(track.id) { mutableStateOf(false) }
+            var menuExpanded by remember(track.id) { mutableStateOf(false) }
             val index = tracks.indexOf(track)
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f).clickable {
-                    MediaPlaybackService.playQueue(context, tracks, index, client)
-                }.padding(vertical = 6.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(
+                    Modifier.weight(1f).clickable {
+                        MediaPlaybackService.playQueue(context, tracks, index, client)
+                    }.padding(vertical = 8.dp)
+                ) {
                     Text(track.name, style = MaterialTheme.typography.titleMedium)
                     Text(track.artistLine, style = MaterialTheme.typography.bodySmall)
                 }
-                Column {
-                    Button(onClick = { showLyrics = true }) { Text("Letra") }
-                    Button(onClick = {
-                        runCatching {
-                            OfflineDownloadRepository(context).enqueue(track, client.audioUrl(track.id))
+                androidx.compose.material3.TextButton(onClick = { menuExpanded = true }) {
+                    Text("⋮")
+                }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Descargar") },
+                        onClick = {
+                            menuExpanded = false
+                            runCatching {
+                                OfflineDownloadRepository(context).enqueue(track, client.audioUrl(track.id))
+                            }
                         }
-                    }) { Text("Descargar") }
+                    )
                 }
             }
-            if (showLyrics) LyricsDialog(track, client, context) { showLyrics = false }
         }
     }
 }
