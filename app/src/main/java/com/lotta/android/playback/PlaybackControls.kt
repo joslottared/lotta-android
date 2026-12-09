@@ -98,7 +98,7 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                     val mediaDuration = player.currentMediaItem?.mediaMetadata?.extras
                         ?.getLong(MediaPlaybackService.EXTRA_DURATION_MS, 0L) ?: 0L
                     duration = (player.duration.takeIf { it > 0L } ?: mediaDuration).coerceAtLeast(0L).toFloat()
-                    position = player.currentPosition.coerceAtLeast(0L).toFloat()
+                    if (!isSeeking) position = player.currentPosition.coerceAtLeast(0L).toFloat()
                     currentIndex = player.currentMediaItemIndex
                     repeatMode = player.repeatMode
                     shuffleEnabled = player.shuffleModeEnabled
@@ -111,7 +111,11 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                     override fun onEvents(player: Player, events: Player.Events) = refresh()
                     override fun onIsPlayingChanged(isPlaying: Boolean) = refresh()
                     override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) = refresh()
-                    override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) = refresh()
+                    override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) { isSeeking = false; refresh() }
+                    override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                        position = newPosition.positionMs.coerceAtLeast(0L).toFloat()
+                        isSeeking = false
+                    }
                     override fun onRepeatModeChanged(repeatMode: Int) = refresh()
                     override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = refresh()
                 })
@@ -151,6 +155,13 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
             }
             delay(250)
         }
+    }
+
+    val seekTo: (Long) -> Unit = { requestedMs ->
+        val target = requestedMs.coerceAtLeast(0L).let { if (duration > 0f) it.coerceAtMost(duration.toLong()) else it }
+        position = target.toFloat()
+        isSeeking = true
+        controller?.seekTo(target)
     }
 
     Card(modifier.fillMaxWidth()) {
@@ -263,7 +274,7 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                                             val active = index == currentLine
                                             Text(
                                                 line.text,
-                                                modifier = Modifier.fillMaxWidth().clickable(enabled = line.startSeconds != null) { line.startSeconds?.let { seconds -> controller?.seekTo((seconds * 1000.0).toLong()); position = (seconds * 1000.0).toFloat() } },
+                                                modifier = Modifier.fillMaxWidth().clickable(enabled = line.startSeconds != null) { line.startSeconds?.let { seconds -> seekTo((seconds * 1000.0).toLong()) } },
                                                 textAlign = TextAlign.Start,
                                                 style = if (active) MaterialTheme.typography.headlineSmall
                                                     else MaterialTheme.typography.titleMedium,
@@ -300,8 +311,7 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                                     if (duration > 0f) position = fraction * duration
                                 },
                                 onValueChangeFinished = {
-                                    if (duration > 0f) controller?.seekTo(position.toLong())
-                                    isSeeking = false
+                                    if (duration > 0f) seekTo(position.toLong())
                                 },
                                 enabled = connected && duration > 0f
                             )
