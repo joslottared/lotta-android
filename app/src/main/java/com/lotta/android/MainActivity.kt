@@ -3,8 +3,10 @@ package com.lotta.android
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,15 +18,20 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.lotta.android.data.JellyfinClient
-import com.lotta.android.data.JellyfinLibrary
+import com.lotta.android.data.JellyfinItem
+import com.lotta.android.playback.MediaPlaybackService
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -45,33 +52,59 @@ private fun LottaApp() {
 
 @Composable
 private fun LottaScreen() {
-    val client = remember { JellyfinClient() }
+    val context = LocalContext.current
+    val client = remember { JellyfinClient(context.applicationContext) }
     val scope = rememberCoroutineScope()
-    var server by remember { mutableStateOf("http://") }
+    var server by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var libraries by remember { mutableStateOf<List<JellyfinLibrary>>(emptyList()) }
+    var libraries by remember { mutableStateOf<List<JellyfinItem>>(emptyList()) }
+    var albums by remember { mutableStateOf<List<JellyfinItem>>(emptyList()) }
+    var tracks by remember { mutableStateOf<List<JellyfinItem>>(emptyList()) }
+    var selectedAlbum by remember { mutableStateOf<JellyfinItem?>(null) }
     var connected by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var tab by remember { mutableIntStateOf(0) }
+    var search by remember { mutableStateOf("") }
 
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Lotta", style = MaterialTheme.typography.displaySmall)
-        Text("Tu música, desde tu servidor Jellyfin.", style = MaterialTheme.typography.bodyLarge)
-        if (!connected) {
+    LaunchedEffect(Unit) {
+        val restored = runCatching { client.restoreSession() }.getOrNull()
+        if (restored != null) {
+            server = restored.serverUrl
+            username = restored.userName
+            loading = true
+            runCatching {
+                libraries = client.libraries()
+                albums = client.albums()
+                connected = true
+            }.onFailure { error = it.message }
+            loading = false
+        }
+    }
+
+    if (!connected) {
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Spacer(Modifier.height(20.dp))
+            Text("Lotta", style = MaterialTheme.typography.displaySmall)
+            Text("Tu música de Jellyfin, contigo.", style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(server, { server = it }, label = { Text("Servidor Jellyfin") },
-                placeholder = { Text("https://jellyfin.example.com") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            OutlinedTextField(server, { server = it }, label = { Text("Servidor") },
+                placeholder = { Text("192.168.1.10:8096 o https://…") },
+                modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(username, { username = it }, label = { Text("Usuario") },
                 modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(password, { password = it }, label = { Text("Contraseña") },
-                modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                visualTransformation = PasswordVisualTransformation())
             Button(onClick = {
                 loading = true
                 error = null
                 scope.launch {
                     try {
-                        libraries = client.signIn(server, username, password)
+                        client.signIn(server, username, password)
+                        libraries = client.libraries()
+                        albums = client.albums()
                         connected = true
                     } catch (e: Exception) {
                         error = e.message ?: "No se pudo conectar con Jellyfin."
@@ -82,25 +115,118 @@ private fun LottaScreen() {
                 if (loading) CircularProgressIndicator() else Text("Conectar")
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Text("La conexión inicial valida tus credenciales y consulta las bibliotecas disponibles.",
-                style = MaterialTheme.typography.bodySmall)
-        } else {
-            Button(onClick = { connected = false; libraries = emptyList() }) { Text("Desconectar") }
-            Text("Biblioteca", style = MaterialTheme.typography.headlineMedium)
-            if (libraries.isEmpty()) {
-                Text("Conectado. No se encontraron bibliotecas visibles para este usuario.")
-            } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(libraries, key = { it.id }) { library ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(library.name, style = MaterialTheme.typography.titleMedium)
-                                Text(library.collectionType ?: "Biblioteca Jellyfin",
-                                    style = MaterialTheme.typography.bodySmall)
+        }
+        return
+    }
+
+    Scaffold(bottomBar = {
+        NavigationBar {
+            listOf("Inicio", "Biblioteca", "Buscar", "Favoritos").forEachIndexed { index, label ->
+                NavigationBarItem(selected = tab == index, onClick = { tab = index },
+                    icon = { Text(listOf("⌂", "▤", "⌕", "♡")[index]) }, label = { Text(label) })
+            }
+        }
+    }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp, vertical = 12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Lotta", style = MaterialTheme.typography.headlineMedium)
+                Button(onClick = {
+                    client.signOut()
+                    connected = false
+                    albums = emptyList()
+                    libraries = emptyList()
+                    tracks = emptyList()
+                    selectedAlbum = null
+                }) { Text("Salir") }
+            }
+            when (tab) {
+                0 -> {
+                    Text("Tu música", style = MaterialTheme.typography.titleLarge)
+                    Text("Bibliotecas: ${libraries.size} · Álbumes: ${albums.size}",
+                        style = MaterialTheme.typography.bodySmall)
+                    selectedAlbum?.let { album ->
+                        Button(onClick = { selectedAlbum = null; tracks = emptyList() }) { Text("← Álbumes") }
+                        Text(album.name, style = MaterialTheme.typography.titleLarge)
+                        TrackList(tracks, client, context)
+                    } ?: LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(albums, key = { it.id }) { album ->
+                            Card(Modifier.fillMaxWidth().clickable {
+                                selectedAlbum = album
+                                loading = true
+                                scope.launch {
+                                    runCatching { tracks = client.tracks(album.id) }
+                                        .onFailure { error = it.message }
+                                    loading = false
+                                }
+                            }) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text(album.name, style = MaterialTheme.typography.titleMedium)
+                                    Text(album.albumArtist ?: album.artistLine,
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
                     }
                 }
+                1 -> {
+                    Text("Biblioteca", style = MaterialTheme.typography.titleLarge)
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(libraries, key = { it.id }) { item ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text(item.name, style = MaterialTheme.typography.titleMedium)
+                                    Text(item.type, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
+                2 -> {
+                    OutlinedTextField(search, { search = it }, label = { Text("Buscar música") },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Button(onClick = {
+                        loading = true
+                        scope.launch {
+                            runCatching { tracks = client.search(search).filter { it.isTrack } }
+                                .onFailure { error = it.message }
+                            loading = false
+                        }
+                    }, enabled = search.isNotBlank() && !loading) { Text("Buscar") }
+                    TrackList(tracks, client, context)
+                }
+                3 -> {
+                    Text("Favoritos", style = MaterialTheme.typography.titleLarge)
+                    Button(onClick = {
+                        loading = true
+                        scope.launch {
+                            runCatching { tracks = client.favorites().filter { it.isTrack } }
+                                .onFailure { error = it.message }
+                            loading = false
+                        }
+                    }, enabled = !loading) { Text("Actualizar favoritos") }
+                    TrackList(tracks, client, context)
+                }
+            }
+            if (loading) CircularProgressIndicator()
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
+
+@Composable
+private fun TrackList(tracks: List<JellyfinItem>, client: JellyfinClient, context: android.content.Context) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(tracks, key = { it.id }) { track ->
+            Row(Modifier.fillMaxWidth().clickable {
+                val quality = 999_999_999
+                MediaPlaybackService.play(context, client.audioUrl(track.id, quality),
+                    track.name, track.artistLine, client.imageUrl(track.albumId ?: track.id))
+            }.padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text(track.name, style = MaterialTheme.typography.titleMedium)
+                    Text(track.artistLine, style = MaterialTheme.typography.bodySmall)
+                }
+                Text("▶")
             }
         }
     }
