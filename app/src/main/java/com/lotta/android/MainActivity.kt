@@ -2,6 +2,7 @@ package com.lotta.android
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -110,6 +111,15 @@ private fun LottaScreen() {
     var error by remember { mutableStateOf<String?>(null) }
     var tab by remember { mutableIntStateOf(0) }
     var search by remember { mutableStateOf("") }
+    BackHandler(enabled = connected && (selectedAlbum != null || selectedArtist != null || selectedPlaylist != null || tab != 0)) {
+        when {
+            selectedAlbum != null -> { selectedAlbum = null; tracks = emptyList() }
+            selectedArtist != null -> selectedArtist = null
+            selectedPlaylist != null -> selectedPlaylist = null
+            tab != 0 -> tab = 0
+        }
+    }
+
 
     LaunchedEffect(Unit) {
         val restored = runCatching { client.restoreSession() }.getOrNull()
