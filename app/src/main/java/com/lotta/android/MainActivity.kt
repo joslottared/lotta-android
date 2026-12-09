@@ -175,25 +175,52 @@ private fun LottaScreen() {
                     Text("Tu música", style = MaterialTheme.typography.titleLarge)
                     Text("Bibliotecas: ${libraries.size} · Álbumes: ${albums.size}",
                         style = MaterialTheme.typography.bodySmall)
-                    selectedAlbum?.let { album ->
-                        Button(onClick = { selectedAlbum = null; tracks = emptyList() }) { Text("← Álbumes") }
-                        Text(album.name, style = MaterialTheme.typography.titleLarge)
-                        TrackList(tracks, client, context)
-                    } ?: LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(albums, key = { it.id }) { album ->
-                            Card(Modifier.fillMaxWidth().clickable {
-                                selectedAlbum = album
-                                loading = true
-                                scope.launch {
-                                    runCatching { tracks = client.tracks(album.id) }
-                                        .onFailure { error = it.message }
-                                    loading = false
+                    if (isTablet) {
+                        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            LazyColumn(Modifier.weight(0.42f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(albums, key = { it.id }) { album ->
+                                    Card(Modifier.fillMaxWidth().clickable {
+                                        selectedAlbum = album
+                                        loading = true
+                                        scope.launch {
+                                            runCatching { tracks = client.tracks(album.id) }.onFailure { error = it.message }
+                                            loading = false
+                                        }
+                                    }) {
+                                        Column(Modifier.padding(14.dp)) {
+                                            Text(album.name, style = MaterialTheme.typography.titleMedium)
+                                            Text(album.albumArtist ?: album.artistLine, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
                                 }
-                            }) {
-                                Column(Modifier.padding(14.dp)) {
-                                    Text(album.name, style = MaterialTheme.typography.titleMedium)
-                                    Text(album.albumArtist ?: album.artistLine,
-                                        style = MaterialTheme.typography.bodySmall)
+                            }
+                            Column(Modifier.weight(0.58f)) {
+                                selectedAlbum?.let { album ->
+                                    Text(album.name, style = MaterialTheme.typography.titleLarge)
+                                    Text(album.albumArtist ?: album.artistLine)
+                                    TrackList(tracks, client, context)
+                                } ?: Text("Selecciona un álbum para ver sus canciones.")
+                            }
+                        }
+                    } else {
+                        selectedAlbum?.let { album ->
+                            Button(onClick = { selectedAlbum = null; tracks = emptyList() }) { Text("← Álbumes") }
+                            Text(album.name, style = MaterialTheme.typography.titleLarge)
+                            TrackList(tracks, client, context)
+                        } ?: LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(albums, key = { it.id }) { album ->
+                                Card(Modifier.fillMaxWidth().clickable {
+                                    selectedAlbum = album
+                                    loading = true
+                                    scope.launch {
+                                        runCatching { tracks = client.tracks(album.id) }.onFailure { error = it.message }
+                                        loading = false
+                                    }
+                                }) {
+                                    Column(Modifier.padding(14.dp)) {
+                                        Text(album.name, style = MaterialTheme.typography.titleMedium)
+                                        Text(album.albumArtist ?: album.artistLine, style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
                             }
                         }
