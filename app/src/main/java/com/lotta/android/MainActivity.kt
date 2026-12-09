@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.lotta.android.data.JellyfinClient
 import com.lotta.android.data.JellyfinItem
 import com.lotta.android.playback.MediaPlaybackService
+import com.lotta.android.playback.PlaybackControls
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -224,6 +225,7 @@ private fun LottaScreen() {
                     TrackList(tracks, client, context)
                 }
             }
+            PlaybackControls(context, Modifier.fillMaxWidth().padding(top = 8.dp))
             if (loading) CircularProgressIndicator()
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
