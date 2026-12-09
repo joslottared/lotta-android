@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.lotta.android.data.JellyfinClient
 import com.lotta.android.data.JellyfinItem
+import com.lotta.android.data.OfflineDownloadRepository
 import com.lotta.android.playback.MediaPlaybackService
 import com.lotta.android.playback.PlaybackControls
 import com.lotta.android.playback.LyricsDialog
@@ -340,7 +341,14 @@ private fun TrackList(tracks: List<JellyfinItem>, client: JellyfinClient, contex
                     Text(track.name, style = MaterialTheme.typography.titleMedium)
                     Text(track.artistLine, style = MaterialTheme.typography.bodySmall)
                 }
-                Button(onClick = { showLyrics = true }) { Text("Letra") }
+                Column {
+                    Button(onClick = { showLyrics = true }) { Text("Letra") }
+                    Button(onClick = {
+                        runCatching {
+                            OfflineDownloadRepository(context).enqueue(track, client.audioUrl(track.id))
+                        }
+                    }) { Text("Descargar") }
+                }
             }
             if (showLyrics) LyricsDialog(track, client, context) { showLyrics = false }
         }
