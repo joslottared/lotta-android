@@ -2,6 +2,7 @@ package com.lotta.android.playback
 
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.util.Log
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -43,6 +44,7 @@ class MediaPlaybackService : MediaSessionService() {
                 val titles = intent.getStringArrayListExtra(EXTRA_TITLES).orEmpty()
                 val artists = intent.getStringArrayListExtra(EXTRA_ARTISTS).orEmpty()
                 val artwork = intent.getStringArrayListExtra(EXTRA_ARTWORKS).orEmpty()
+                val durations = intent.getLongArrayExtra(EXTRA_DURATIONS) ?: LongArray(ids.size)
 
                 require(ids.isNotEmpty()) { "La cola de reproducción está vacía." }
                 require(ids.size == urls.size && urls.size == titles.size && titles.size == artists.size) {
@@ -55,6 +57,7 @@ class MediaPlaybackService : MediaSessionService() {
                         .setTitle(titles[index].ifBlank { "Sin título" })
                         .setArtist(artists[index])
                         .setArtworkUri(artwork.getOrNull(index)?.takeIf { it.isNotBlank() }?.let(android.net.Uri::parse))
+                        .setExtras(Bundle().apply { putLong(EXTRA_DURATION_MS, durations.getOrElse(index) { 0L }) })
                         .build()
                     MediaItem.Builder()
                         .setMediaId(ids[index])
@@ -95,6 +98,8 @@ class MediaPlaybackService : MediaSessionService() {
         private const val EXTRA_TITLES = "com.lotta.android.extra.TITLES"
         private const val EXTRA_ARTISTS = "com.lotta.android.extra.ARTISTS"
         private const val EXTRA_ARTWORKS = "com.lotta.android.extra.ARTWORKS"
+        private const val EXTRA_DURATIONS = "com.lotta.android.extra.DURATIONS"
+        const val EXTRA_DURATION_MS = "com.lotta.android.extra.DURATION_MS"
         private const val EXTRA_START_INDEX = "com.lotta.android.extra.START_INDEX"
 
         fun playQueue(context: Context, tracks: List<JellyfinItem>, startIndex: Int, client: JellyfinClient) {
@@ -106,6 +111,7 @@ class MediaPlaybackService : MediaSessionService() {
                 putStringArrayListExtra(EXTRA_TITLES, ArrayList(tracks.map { it.name }))
                 putStringArrayListExtra(EXTRA_ARTISTS, ArrayList(tracks.map { it.artistLine }))
                 putStringArrayListExtra(EXTRA_ARTWORKS, ArrayList(tracks.map { client.imageUrl(it.albumId ?: it.id) }))
+                putExtra(EXTRA_DURATIONS, tracks.map { it.runTimeTicks?.div(10_000L) ?: 0L }.toLongArray())
                 putExtra(EXTRA_START_INDEX, startIndex)
             }
             context.startForegroundService(intent)
