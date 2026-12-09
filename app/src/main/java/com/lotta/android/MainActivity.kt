@@ -36,6 +36,7 @@ import com.lotta.android.data.JellyfinClient
 import com.lotta.android.data.JellyfinItem
 import com.lotta.android.playback.MediaPlaybackService
 import com.lotta.android.playback.PlaybackControls
+import com.lotta.android.playback.LyricsDialog
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -330,16 +331,18 @@ private fun LottaScreen() {
 private fun TrackList(tracks: List<JellyfinItem>, client: JellyfinClient, context: android.content.Context) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         items(tracks, key = { it.id }) { track ->
+            var showLyrics by remember(track.id) { mutableStateOf(false) }
             val index = tracks.indexOf(track)
-            Row(Modifier.fillMaxWidth().clickable {
-                MediaPlaybackService.playQueue(context, tracks, index, client)
-            }.padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f).clickable {
+                    MediaPlaybackService.playQueue(context, tracks, index, client)
+                }.padding(vertical = 6.dp)) {
                     Text(track.name, style = MaterialTheme.typography.titleMedium)
                     Text(track.artistLine, style = MaterialTheme.typography.bodySmall)
                 }
-                Text("▶")
+                Button(onClick = { showLyrics = true }) { Text("Letra") }
             }
+            if (showLyrics) LyricsDialog(track, client, context) { showLyrics = false }
         }
     }
 }
