@@ -411,7 +411,7 @@ private fun AlbumGrid(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        gridItems(albums, key = { it.id }) { album ->
+        gridItems(albums, key = { it.id }, contentType = { "album" }) { album ->
             Card(
                 Modifier.fillMaxWidth().clickable { onAlbumClick(album) }
             ) {
@@ -421,7 +421,7 @@ private fun AlbumGrid(
                     verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     AsyncImage(
-                        model = client.imageUrl(album.id, 640),
+                        model = client.imageUrl(album.id, 320),
                         contentDescription = "Portada de ${album.name}",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxWidth().aspectRatio(1f)
@@ -463,9 +463,8 @@ private fun AlbumArtwork(item: JellyfinItem, client: JellyfinClient, size: Dp) {
 @Composable
 private fun TrackList(tracks: List<JellyfinItem>, client: JellyfinClient, context: android.content.Context) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(tracks, key = { it.id }) { track ->
+        itemsIndexed(tracks, key = { _, track -> track.id }, contentType = { _, _ -> "track" }) { index, track ->
             var menuExpanded by remember(track.id) { mutableStateOf(false) }
-            val index = tracks.indexOf(track)
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
