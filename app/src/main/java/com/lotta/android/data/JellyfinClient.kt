@@ -130,12 +130,12 @@ class JellyfinClient(context:Context) {
         var value=raw.trim().trimEnd('/')
         require(value.isNotEmpty()){"Escribe la dirección de tu servidor."}
         if(!value.startsWith("http://",true)&&!value.startsWith("https://",true))value="http://$value"
-        return okhttp3.HttpUrl.Companion.toHttpUrlOrNull(value)?.toString()?.trimEnd('/')
+        return value.toHttpUrlOrNull()?.toString()?.trimEnd('/')
             ?:throw IllegalArgumentException("La dirección del servidor no es válida.")
     }
     private fun requireSession()=session?:throw IllegalStateException("Primero conecta tu servidor Jellyfin.")
     private fun buildUrl(path:String,query:Map<String,String> = emptyMap()):String{
-        val builder=okhttp3.HttpUrl.Companion.toHttpUrl(requireSession().serverUrl).newBuilder()
+        val builder=requireSession().serverUrl.toHttpUrl().newBuilder()
         path.trimStart('/').split('/').forEach{builder.addPathSegment(it)}
         query.toSortedMap().forEach{(key,value)->builder.addQueryParameter(key,value)}
         return builder.build().toString()
