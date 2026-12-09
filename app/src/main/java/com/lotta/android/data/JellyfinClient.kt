@@ -113,7 +113,7 @@ class JellyfinClient(context:Context) {
         else{q["TranscodingContainer"]="mp3";q["TranscodingProtocol"]="http";q["AudioCodec"]="mp3"}
         return buildUrl("Audio/$id/universal",q)
     }
-    fun imageUrl(id:String,width:Int=640)=buildUrl("Items/$id/Images/Primary",mapOf("maxWidth" to width.toString(),"quality" to "90"))
+    fun imageUrl(id:String,width:Int=640)=buildUrl("Items/$id/Images/Primary",mapOf("maxWidth" to width.toString(),"quality" to "90","ApiKey" to requireSession().accessToken))
     suspend fun markPlayed(id:String)=withContext(Dispatchers.IO){
         try{execute(Request.Builder().url(buildUrl("UserPlayedItems/$id",mapOf("userId" to requireSession().userId)))
             .header("Authorization",authHeader()).post(ByteArray(0).toRequestBody(null)).build())}
