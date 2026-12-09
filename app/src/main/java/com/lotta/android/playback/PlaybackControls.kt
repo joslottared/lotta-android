@@ -3,6 +3,7 @@ package com.lotta.android.playback
 import android.content.ComponentName
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,10 +38,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.Dialog
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -63,7 +66,7 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
     var position by remember { mutableFloatStateOf(0f) }
     var connected by remember { mutableStateOf(false) }
     var showNowPlaying by remember { mutableStateOf(false) }
-    var showLyrics by remember { mutableStateOf(true) }
+    var showLyrics by remember { mutableStateOf(false) }
     var lyrics by remember { mutableStateOf<JellyfinLyrics?>(null) }
     var lyricsLoading by remember { mutableStateOf(false) }
     var lyricsError by remember { mutableStateOf<String?>(null) }
@@ -183,18 +186,62 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                         Text("REPRODUCIENDO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         Text("⌄", Modifier.clickable { showNowPlaying = false })
                     }
-                    if (artworkUrl != null) {
-                        AsyncImage(
-                            model = artworkUrl,
-                            contentDescription = "Portada de $title",
-                            modifier = Modifier.fillMaxWidth(0.78f).aspectRatio(1f).clip(RoundedCornerShape(20.dp)),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Surface(Modifier.fillMaxWidth(0.78f).aspectRatio(1f), shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant) {
-                            Text("♪", Modifier.fillMaxSize(), textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.displayLarge)
+                    Box(
+                        Modifier.fillMaxWidth(0.88f).aspectRatio(1f).clip(RoundedCornerShape(20.dp))
+                    ) {
+                        if (artworkUrl != null) {
+                            AsyncImage(
+                                model = artworkUrl,
+                                contentDescription = "Portada de $title",
+                                modifier = Modifier.fillMaxSize().then(if (showLyrics) Modifier.blur(22.dp) else Modifier),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceVariant) {
+                                Text("♪", Modifier.fillMaxSize(), textAlign = TextAlign.Center,
+                                    style = MaterialTheme.typography.displayLarge)
+                            }
+                        }
+                        if (showLyrics) {
+                            Surface(Modifier.fillMaxSize(), color = Color.Black.copy(alpha = 0.58f)) {
+                                when {
+                                    lyricsLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        Text("Buscando letras…", color = Color.White)
+                                    }
+                                    lyricsError != null -> Box(Modifier.fillMaxSize().padding(18.dp), contentAlignment = Alignment.Center) {
+                                        Text(lyricsError!!, color = Color.White, textAlign = TextAlign.Center)
+                                    }
+                                    lyrics == null -> Box(Modifier.fillMaxSize().padding(18.dp), contentAlignment = Alignment.Center) {
+                                        Text("No hay letras disponibles para esta canción.", color = Color.White, textAlign = TextAlign.Center)
+                                    }
+                                    else -> {
+                                        val currentLine = lyrics?.currentLine(position / 1000.0)
+                                        val lyricsListState = rememberLazyListState()
+                                        LaunchedEffect(currentLine) {
+                                            if (currentLine != null && currentLine in lyrics!!.lines.indices) {
+                                                lyricsListState.animateScrollToItem((currentLine - 2).coerceAtLeast(0))
+                                            }
+                                        }
+                                        LazyColumn(
+                                            state = lyricsListState,
+                                            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 18.dp),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            itemsIndexed(lyrics!!.lines) { index, line ->
+                                                Text(
+                                                    line.text,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    textAlign = TextAlign.Center,
+                                                    style = if (index == currentLine) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = if (index == currentLine) FontWeight.Bold else FontWeight.Normal,
+                                                    color = if (index == currentLine) Color.White else Color.White.copy(alpha = 0.72f)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -216,14 +263,28 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                             Text(if (shuffleEnabled) "Aleatorio ✓" else "Aleatorio")
                         }
                         Button(
-                            onClick = { runCatching { controller?.let { if (it.hasPreviousMediaItem()) it.seekToPreviousMediaItem() } } },
+                            onClick = { runCatching { controller?.let { player ->
+                                val previousIndex = player.currentMediaItemIndex - 1
+                                if (previousIndex >= 0 && previousIndex < player.mediaItemCount) {
+                                    player.seekTo(previousIndex, 0L)
+                                    if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                                    player.play()
+                                }
+                            } } },
                             enabled = connected && hasPreviousTrack
                         ) { Text("|◀") }
                         Button(onClick = { controller?.let { if (it.isPlaying) it.pause() else it.play() } }, enabled = connected) {
                             Text(if (playing) "Ⅱ" else "▶")
                         }
                         Button(
-                            onClick = { runCatching { controller?.let { if (it.hasNextMediaItem()) it.seekToNextMediaItem() } } },
+                            onClick = { runCatching { controller?.let { player ->
+                                val nextIndex = player.currentMediaItemIndex + 1
+                                if (nextIndex >= 0 && nextIndex < player.mediaItemCount) {
+                                    player.seekTo(nextIndex, 0L)
+                                    if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                                    player.play()
+                                }
+                            } } },
                             enabled = connected && hasNextTrack
                         ) { Text("▶|") }
                         Button(onClick = {
@@ -242,39 +303,11 @@ fun PlaybackControls(context: Context, client: JellyfinClient, modifier: Modifie
                             })
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("LETRAS", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        TextButton(onClick = { showLyrics = !showLyrics }) {
-                            Text(if (showLyrics) "Ocultar" else "♫ Mostrar letras")
-                        }
-                    }
-                    if (showLyrics) {
-                        when {
-                            lyricsLoading -> Text("Buscando letras…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            lyricsError != null -> Text(lyricsError!!, color = MaterialTheme.colorScheme.error)
-                            lyrics == null -> Text("No hay letras disponibles para esta canción.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            else -> {
-                                val currentLine = lyrics?.currentLine(position / 1000.0)
-                                val lyricsListState = rememberLazyListState()
-                                LaunchedEffect(currentLine) {
-                                    if (currentLine != null) lyricsListState.animateScrollToItem((currentLine - 2).coerceAtLeast(0))
-                                }
-                                LazyColumn(state = lyricsListState, modifier = Modifier.fillMaxWidth().height(190.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    itemsIndexed(lyrics!!.lines) { index, line ->
-                                        Text(
-                                            line.text,
-                                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                                            textAlign = TextAlign.Center,
-                                            style = if (index == currentLine) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (index == currentLine) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (index == currentLine) MaterialTheme.colorScheme.primary
-                                                else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                    TextButton(
+                        onClick = { showLyrics = !showLyrics },
+                        enabled = connected && trackId.isNotBlank()
+                    ) {
+                        Text(if (showLyrics) "▣ Ver portada" else "♫ Ver letras")
                     }
                     Button(onClick = { showNowPlaying = false }, modifier = Modifier.fillMaxWidth()) { Text("Cerrar") }
                 }
