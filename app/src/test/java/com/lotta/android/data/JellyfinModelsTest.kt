@@ -3,6 +3,7 @@ package com.lotta.android.data
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,6 +41,6 @@ class JellyfinModelsTest {
     @Test fun unsynchronizedLyricsHaveNoActiveLine() {
         val lyrics = JellyfinLyrics(listOf(JellyfinLyricLine("Verse", null)))
         assertFalse(lyrics.isSynchronized)
-        assertEquals(null, lyrics.currentLine(10.0))
+        assertNull(lyrics.currentLine(10.0))
     }
 }
