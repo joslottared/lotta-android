@@ -55,7 +55,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable
 private val LottaColors = darkColorScheme(
     primary = Color(0xFFB8A7FF),
     onPrimary = Color(0xFF21164A),
@@ -383,6 +382,19 @@ private fun LottaScreen() {
             }
         }
     }
+}
+
+@Composable
+private fun AlbumArtwork(item: JellyfinItem, client: JellyfinClient, size: Dp) {
+    AsyncImage(
+        model = client.imageUrl(item.id, 400),
+        contentDescription = "Portada de ${item.name}",
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .height(size)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+    )
 }
 
 @Composable
