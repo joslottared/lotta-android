@@ -43,7 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.aspectRatio
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.unit.Dp
 import coil.compose.AsyncImage
 import com.lotta.android.data.JellyfinClient
