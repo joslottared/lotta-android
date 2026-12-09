@@ -13,27 +13,30 @@ import com.lotta.android.data.JellyfinItem
 class MediaPlaybackService : MediaSessionService() {
     private var exoPlayer: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
+
     override fun onCreate() {
         super.onCreate()
         val engine = ExoPlayer.Builder(this).build()
         exoPlayer = engine
         mediaSession = MediaSession.Builder(this, engine).build()
     }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
         if (intent?.action == ACTION_PLAY_QUEUE) {
+            val ids = intent.getStringArrayListExtra(EXTRA_IDS).orEmpty()
             val urls = intent.getStringArrayListExtra(EXTRA_URLS).orEmpty()
             val titles = intent.getStringArrayListExtra(EXTRA_TITLES).orEmpty()
             val artists = intent.getStringArrayListExtra(EXTRA_ARTISTS).orEmpty()
             val artwork = intent.getStringArrayListExtra(EXTRA_ARTWORKS).orEmpty()
-            if (urls.isNotEmpty() && urls.size == titles.size && urls.size == artists.size) {
+            if (ids.isNotEmpty() && ids.size == urls.size && urls.size == titles.size && titles.size == artists.size) {
                 val items = urls.indices.map { index ->
                     val metadata = MediaMetadata.Builder()
                         .setTitle(titles[index])
                         .setArtist(artists[index])
                         .setArtworkUri(artwork.getOrNull(index)?.takeIf { it.isNotBlank() }?.let(android.net.Uri::parse))
                         .build()
-                    MediaItem.Builder().setMediaId(index.toString()).setUri(urls[index])
+                    MediaItem.Builder().setMediaId(ids[index]).setUri(urls[index])
                         .setMediaMetadata(metadata).build()
                 }
                 val startIndex = intent.getIntExtra(EXTRA_START_INDEX, 0).coerceIn(items.indices)
@@ -44,7 +47,9 @@ class MediaPlaybackService : MediaSessionService() {
         }
         return START_NOT_STICKY
     }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+
     override fun onDestroy() {
         mediaSession?.release()
         exoPlayer?.release()
@@ -52,8 +57,10 @@ class MediaPlaybackService : MediaSessionService() {
         exoPlayer = null
         super.onDestroy()
     }
+
     companion object {
         private const val ACTION_PLAY_QUEUE = "com.lotta.android.action.PLAY_QUEUE"
+        private const val EXTRA_IDS = "com.lotta.android.extra.IDS"
         private const val EXTRA_URLS = "com.lotta.android.extra.URLS"
         private const val EXTRA_TITLES = "com.lotta.android.extra.TITLES"
         private const val EXTRA_ARTISTS = "com.lotta.android.extra.ARTISTS"
@@ -64,6 +71,7 @@ class MediaPlaybackService : MediaSessionService() {
             if (tracks.isEmpty()) return
             val intent = Intent(context, MediaPlaybackService::class.java).apply {
                 action = ACTION_PLAY_QUEUE
+                putStringArrayListExtra(EXTRA_IDS, ArrayList(tracks.map { it.id }))
                 putStringArrayListExtra(EXTRA_URLS, ArrayList(tracks.map { client.audioUrl(it.id) }))
                 putStringArrayListExtra(EXTRA_TITLES, ArrayList(tracks.map { it.name }))
                 putStringArrayListExtra(EXTRA_ARTISTS, ArrayList(tracks.map { it.artistLine }))
